@@ -4,6 +4,19 @@ This project follows [Semantic Versioning](https://semver.org/).
 Until 1.0, the database schema and configuration may change between minor
 versions; the notes always say what to do.
 
+## [0.9.0] - 2026-12-07
+
+- Added: services muted in Bmon-web (Status → host → Action → No notify, Bmon-web
+  0.38.0). With `BMON_MUTES_TABLE` (e.g. `bmon_web.service_mutes`) the collector
+  reads the muted services every 30 seconds and sends no "service failed" for
+  them, nor the "service OK" of a failure it did not send. A failure notified
+  before the mute still gets its recovery. Muted services do not count in
+  emergencies; events are stored as usual.
+
+Upgrade: replace the binary, set `BMON_MUTES_TABLE` and grant the collector's
+database user `SELECT` on that table, then restart. Without `BMON_MUTES_TABLE`
+nothing changes.
+
 ## [0.8.1] - 2026-11-18
 
 - Changed: in Slack notifications the failed and OK symbols are now the red

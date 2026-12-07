@@ -28,7 +28,7 @@ import (
 // time with -ldflags "-X main.Version=0.1.0-dev+abc123".
 const Name = "Bmon collector"
 
-var Version = "0.8.1"
+var Version = "0.9.0"
 
 type config struct {
 	listen         string
@@ -51,6 +51,7 @@ type config struct {
 	slackKinds     map[Kind]bool
 	slackTest      bool
 	emergencyHosts int
+	mutesTable     string
 	emergencyWin   time.Duration
 	emergencyUpd   time.Duration
 	alwaysGroups   []string
@@ -142,6 +143,8 @@ func loadConfig() (*config, error) {
 	flag.StringVar(&officeHours, "office-hours", env("BMON_OFFICE_HOURS", "mon-fri 08:00-13:00,14:00-18:00"),
 		"office hours (env BMON_OFFICE_HOURS)")
 	flag.StringVar(&tz, "timezone", env("BMON_TIMEZONE", "Europe/Rome"), "timezone of the office hours (env BMON_TIMEZONE)")
+	flag.StringVar(&c.mutesTable, "mutes-table", env("BMON_MUTES_TABLE", ""),
+		"table of the services muted in Bmon-web, e.g. bmon_web.service_mutes (needs SELECT on it); empty = none (env BMON_MUTES_TABLE)")
 	flag.BoolVar(&c.slackTest, "slack-test", false, "send one sample message of each kind to Slack and exit")
 	flag.StringVar(&c.logLevel, "log-level", env("BMON_LOG_LEVEL", "info"), "debug|info|warn|error")
 	showVersion := flag.Bool("version", false, "print the version and exit")
@@ -170,6 +173,9 @@ func loadConfig() (*config, error) {
 	c.ungrouped = pol
 	if c.officeHours, err = ParseOfficeHours(officeHours, tz); err != nil {
 		return nil, err
+	}
+	if c.mutesTable != "" && !mutesTableRe.MatchString(c.mutesTable) {
+		return nil, fmt.Errorf("mutes-table %q: expected database.table", c.mutesTable)
 	}
 	kinds, err := ParseKinds(slackNotify)
 	if err != nil {
@@ -510,6 +516,14 @@ func main() {
 	emergency.Update = cfg.emergencyUpd
 	store.SetNotifier(emergency)
 	go emergency.Run(ctx)
+	if cfg.mutesTable != "" {
+		// muted services (Bmon-web): in front of everything, so they do not count in emergencies either
+		mutes := NewMutes(emergency, store.LoadMutes(cfg.mutesTable), log)
+		mutes.Refresh(ctx)
+		store.SetNotifier(mutes)
+		go mutes.Run(ctx)
+		log.Info("muted services read from Bmon-web", "table", cfg.mutesTable, "refresh", MutesRefresh)
+	}
 	if cfg.emergencyHosts > 0 {
 		log.Info("emergency detection enabled", "hosts", cfg.emergencyHosts, "window", cfg.emergencyWin)
 	}

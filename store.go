@@ -218,7 +218,7 @@ func (s *Store) saveReportTx(ctx context.Context, r *Report, remoteAddr string) 
 		prev, known := existing[e.Service]
 		if kind, ok := classifyEvent(e, prev.status, known, initializing[e.Service]); ok {
 			notes = append(notes, Notification{
-				Kind: kind, Host: r.Server.LocalHostname, Remote: remoteAddr, Groups: svcGroups[e.Service],
+				Kind: kind, HostID: hostID, Host: r.Server.LocalHostname, Remote: remoteAddr, Groups: svcGroups[e.Service],
 				Service: e.Service, ServiceType: e.ServiceType, EventID: e.ID,
 				Message: e.Message, Time: nz(e.CollectedAt, now),
 			})

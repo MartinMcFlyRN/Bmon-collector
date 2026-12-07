@@ -85,6 +85,7 @@ func ParseKinds(s string) (map[Kind]bool, error) {
 // Notification is a single thing worth telling a human about.
 type Notification struct {
 	Kind        Kind
+	HostID      uint64 // service failed/OK: id of the host (muted services)
 	Host        string
 	Remote      string
 	Service     string

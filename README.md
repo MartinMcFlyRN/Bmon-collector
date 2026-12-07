@@ -94,6 +94,7 @@ Configuration (environment variables or flags, see `bmon-collector -h`):
 | `BMON_SLACK_ALWAYS_GROUPS` | `-slack-always-groups` | empty | service groups notified at any time, e.g. `H24` |
 | `BMON_SLACK_OFFICE_GROUPS` | `-slack-office-groups` | empty | service groups notified only during office hours, e.g. `workday` |
 | `BMON_SLACK_UNGROUPED` | `-slack-ungrouped` | `always` | services in none of those groups: `always`, `office` or `never` |
+| `BMON_MUTES_TABLE` | `-mutes-table` | empty | table of the services muted in Bmon-web, e.g. `bmon_web.service_mutes` (see below); empty = none |
 | `BMON_OFFICE_HOURS` | `-office-hours` | `mon-fri 08:00-13:00,14:00-18:00` | office hours |
 | `BMON_TIMEZONE` | `-timezone` | `Europe/Rome` | timezone of the office hours (CET/CEST handled) |
 | `BMON_EMERGENCY_HOSTS` | `-emergency-hosts` | `10` | hosts down within the window that start an emergency; `0` = disabled |
@@ -276,6 +277,32 @@ collector is restarted outside office hours they are not notified at the opening
 
 The log shows `notification held until office hours`, `notification held:
 recovered outside office hours` and `office hours started: sending held failures`.
+
+## Muted services (No notify from Bmon-web)
+
+In Bmon-web (0.38.0 or later), Status → host → *Action* → **No notify** mutes the
+notifications of one service for 1 hour, 4 hours, 24 hours, 7 days or until it is
+enabled again; Status → *services with notifications off* lists them. Bmon-web
+writes them in its table `service_mutes`; the collector reads it every 30 seconds:
+
+```
+BMON_MUTES_TABLE=bmon_web.service_mutes
+GRANT SELECT ON bmon_web.service_mutes TO 'bmon_collector'@'localhost';
+```
+
+(the database of Bmon-web and the user of the collector as in your installation;
+the two databases on the same MariaDB server).
+
+- The "service failed" of a muted service is not sent, and neither is the
+  "service OK" that closes it, also if the mute ends meanwhile: no green message
+  without its red one.
+- A failure notified before the mute keeps its recovery: the "service OK" is sent.
+- Muted services do not count in emergencies. Host down/up, Monit stopped/started
+  and emergencies are not affected.
+- Events are stored as usual and shown in Bmon-web.
+- If the table cannot be read, the last list read is kept (log: `cannot read the
+  muted services`). The log shows `notification muted` and `notification muted:
+  recovery of a muted failure`.
 
 ## Emergency mode
 
